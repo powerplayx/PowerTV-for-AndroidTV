@@ -1,0 +1,9 @@
+build/
+app/build/
+.gradle/
+local.properties
+*.idsig
+*.apk
+dist/
+__pycache__/
+*.pyc

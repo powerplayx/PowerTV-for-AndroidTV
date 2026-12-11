@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.java text
+*.kts text
+*.xml text
+*.md text
+*.py text
+*.png binary
+*.jar binary
