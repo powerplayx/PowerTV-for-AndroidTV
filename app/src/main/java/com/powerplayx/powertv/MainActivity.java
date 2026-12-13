@@ -451,32 +451,29 @@ public class MainActivity extends Activity {
         int keyCode = event.getKeyCode();
 
         // While a page input (search) is focused, let WebView/IME own the
-        // keyboard. Back closes the keyboard first, then the app resumes
-        // remote navigation.
+        // keyboard for typing. Back closes the keyboard; Down and OK hand
+        // control back to the player's own focus model.
         if (inputFocused) {
             if (keyCode == KeyEvent.KEYCODE_BACK) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
                     inputFocused = false;
-                    if (webView != null) {
-                        webView.evaluateJavascript(
-                                "(function(){try{document.activeElement&&document.activeElement.blur();}catch(e){}})()",
-                                null);
-                        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                        if (imm != null) imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
-                    }
+                    closePageInput(null);
                 }
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
                     inputFocused = false;
-                    if (webView != null) {
-                        webView.evaluateJavascript(
-                                "(function(){try{var s=document.getElementById('search');if(s)s.blur();var l=document.getElementById('list');if(l)l.focus();}catch(e){}})()",
-                                null);
-                        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                        if (imm != null) imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
-                    }
+                    closePageInput("ArrowDown");
+                }
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                    || keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    inputFocused = false;
+                    closePageInput("Enter");
                 }
                 return true;
             }
@@ -538,6 +535,33 @@ public class MainActivity extends Activity {
                 + "e.key='" + key + "';e.code='" + key + "';"
                 + "document.dispatchEvent(e);return true;}catch(err){return false;}})()";
         webView.evaluateJavascript(js, null);
+    }
+
+    /**
+     * Leave a page input (the guide's search box) and hand remote navigation
+     * back to the player. Only blurring and focusing #list is wrong: the player
+     * keeps its own "filter bar focus" state, and a stale value there leaves the
+     * guide stuck on the top bar with no way down into the channel list. So blur
+     * first, then let the page process a normal key so it clears that state
+     * itself — the same code path a physical keyboard takes.
+     */
+    private void closePageInput(String followUpKey) {
+        if (webView == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
+
+        StringBuilder js = new StringBuilder("(function(){try{")
+                .append("var a=document.activeElement;if(a&&a.blur)a.blur();");
+        if (followUpKey != null) {
+            js.append("var e=document.createEvent('Event');e.initEvent('keydown',true,true);")
+                    .append("e.key='").append(followUpKey).append("';e.code='").append(followUpKey).append("';")
+                    .append("document.dispatchEvent(e);")
+                    .append("var l=document.getElementById('list');")
+                    .append("if(l&&!l.contains(document.activeElement)){")
+                    .append("try{l.focus({preventScroll:true});}catch(x){try{l.focus();}catch(y){}}}");
+        }
+        js.append("return true;}catch(err){return false;}})()");
+        webView.evaluateJavascript(js.toString(), null);
     }
 
     @Override

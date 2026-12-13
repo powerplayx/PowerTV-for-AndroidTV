@@ -7,3 +7,4 @@ local.properties
 dist/
 __pycache__/
 *.pyc
+shots/
