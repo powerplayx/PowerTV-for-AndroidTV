@@ -50,12 +50,10 @@ def main() -> int:
     apk_name = "PowerTV-WebView-%s.apk" % version
     if DOWNLOAD.is_file():
         html = DOWNLOAD.read_text(encoding="utf-8")
-        # Keep the link relative so it resolves to dist/ wherever the site is served.
-        html = re.sub(r'(?:https://powerplayx\.com/PowerTV/)?dist/PowerTV-WebView-[^"]+\.apk',
-                      "dist/" + apk_name, html)
-        html = re.sub(r'download="PowerTV-WebView-[^"]+\.apk"', 'download="%s"' % apk_name, html)
-        html = re.sub(r'(<dt>File</dt><dd>)dist/PowerTV-WebView-[^<]+\.apk(</dd>)',
-                      r'\g<1>dist/' + apk_name + r'\g<2>', html)
+        # The download button points at GitHub, so only the release facts on the
+        # page need refreshing here.
+        html = re.sub(r'(<dt>File</dt><dd>)PowerTV-WebView-[^<]+\.apk(</dd>)',
+                      r'\g<1>' + apk_name + r'\g<2>', html)
         html = re.sub(r'(<span class="filesize"><strong>Version )[^<]+(</strong>)',
                       r'\g<1>' + version + r'\g<2>', html, count=1)
         html = re.sub(r'(<strong>Version )[^<]+(</strong>)', r'\g<1>' + version + r'\g<2>', html, count=1)
