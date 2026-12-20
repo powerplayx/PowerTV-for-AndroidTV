@@ -13,6 +13,8 @@ It adds the native pieces the browser page cannot provide on its own:
 - HTML5 fullscreen video (`WebChromeClient` custom view)
 - hardware-accelerated HLS playback with autoplay
 - D-pad/OK/Back remote support (Back is forwarded to the page first)
+- favourite channels mirrored into Android SharedPreferences, so they survive
+  cleared WebView storage
 - leanback launcher entry + 320×180 TV banner
 - a simple offline error page with retry
 

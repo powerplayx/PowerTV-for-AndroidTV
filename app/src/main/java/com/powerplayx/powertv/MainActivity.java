@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -50,6 +51,42 @@ public class MainActivity extends Activity {
     private static final String TAG = "PowerTV";
     private static final String START_URL = "https://powerplayx.com/PowerTV/";
     private static final String INTERNAL_HOST = "powerplayx.com";
+    private static final String FAV_KEY = "powertv.favs.v1";
+    private static final String PREFS_NAME = "powertv_native";
+    private static final String PREF_FAVORITES = "favorites";
+
+    /**
+     * Keep the web player's favourites in native storage as well as in the
+     * WebView's localStorage. Restoring native favourites has to happen before
+     * the page's own scripts read localStorage, so the page reloads once after
+     * the value is put back.
+     */
+    private static final String FAV_SYNC_JS =
+            "(function(){try{"
+                    + "var K='" + FAV_KEY + "';"
+                    + "var P=Storage.prototype;"
+                    + "function put(v){try{PowerTVNative.saveFavorites(String(v));}catch(e){}}"
+                    + "if(!window.__powertvFavHook){"
+                    + "window.__powertvFavHook=true;"
+                    + "var s=P.setItem;"
+                    + "P.setItem=function(k,v){s.call(this,k,v);if(this===localStorage&&k===K)put(v);};"
+                    + "var r=P.removeItem;"
+                    + "P.removeItem=function(k){r.call(this,k);if(this===localStorage&&k===K)put('{}');};"
+                    + "var c=P.clear;"
+                    + "P.clear=function(){c.call(this);if(this===localStorage)put('{}');};"
+                    + "}"
+                    + "var n='';try{n=PowerTVNative.getFavorites()||'';}catch(e){}"
+                    + "var l=localStorage.getItem(K)||'';"
+                    + "if(!l&&n){localStorage.setItem(K,n);return 'reload';}"
+                    + "if(l&&l!==n){put(l);}"
+                    + "return 'ok';"
+                    + "}catch(e){return 'error';}})()";
+
+    private static final String FAV_SAVE_JS =
+            "(function(){try{"
+                    + "var v=localStorage.getItem('" + FAV_KEY + "');"
+                    + "if(v!==null&&window.PowerTVNative)PowerTVNative.saveFavorites(v);"
+                    + "}catch(e){}})()";
 
     private FrameLayout root;
     private WebView webView;
@@ -66,11 +103,14 @@ public class MainActivity extends Activity {
     private AlertDialog exitDialog;
     private PowerManager.WakeLock playbackWakeLock;
     private boolean pagePlaying;
+    private SharedPreferences nativePrefs;
+    private boolean favoritesReloaded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Log.i(TAG, "onCreate");
+        nativePrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         enterImmersive();
 
@@ -155,6 +195,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "page finished: " + url);
                 hideLoading();
                 if (errorPanel.getVisibility() != View.VISIBLE) view.requestFocus();
+                syncFavorites();
             }
 
             @Override
@@ -228,6 +269,20 @@ public class MainActivity extends Activity {
 
     private void hideLoading() {
         if (loadingView != null) loadingView.setVisibility(View.GONE);
+    }
+
+    private void syncFavorites() {
+        if (webView == null) return;
+        webView.evaluateJavascript(FAV_SYNC_JS, value -> {
+            if (webView == null || value == null) return;
+            if (value.contains("reload")) {
+                if (favoritesReloaded) return;
+                favoritesReloaded = true;
+                webView.reload();
+            } else if (value.contains("ok")) {
+                favoritesReloaded = false;
+            }
+        });
     }
 
     private void showError(String title, String message) {
@@ -619,6 +674,21 @@ public class MainActivity extends Activity {
 
     public class NativeBridge {
         @JavascriptInterface
+        public String getFavorites() {
+            if (nativePrefs == null) return "";
+            String value = nativePrefs.getString(PREF_FAVORITES, "");
+            return value == null ? "" : value;
+        }
+
+        @JavascriptInterface
+        public void saveFavorites(String json) {
+            if (nativePrefs == null || json == null) return;
+            String value = json.trim();
+            if (value.isEmpty() || value.length() > 512 * 1024) return;
+            nativePrefs.edit().putString(PREF_FAVORITES, value).apply();
+        }
+
+        @JavascriptInterface
         public void setInputFocused(boolean focused) {
             inputFocused = focused;
             if (!focused && webView != null) {
@@ -695,7 +765,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) webView.onPause();
+        if (webView != null) {
+            webView.evaluateJavascript(FAV_SAVE_JS, null);
+            webView.onPause();
+        }
         super.onPause();
     }
 
