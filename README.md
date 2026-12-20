@@ -105,12 +105,14 @@ adb install -r PowerTV-WebView-<version>.apk
 ```
 
 On Android TV the app appears in the leanback launcher with its banner. On a
-phone/tablet the activity is landscape-only, matching the TV-style web player.
+phone/tablet the activity follows the device rotation and the user's rotation
+lock, so locking the screen orientation keeps PowerTV in that orientation.
 
 ## Google TV troubleshooting
 
-The app uses the platform `Theme.Material.NoActionBar.Fullscreen` theme, a plain
-`landscape` orientation and a native loading/retry screen. If the screen says
+The app uses the platform `Theme.Material.NoActionBar.Fullscreen` theme, an
+orientation that follows the user's rotation lock and a native loading/retry
+screen. If the screen says
 **PowerTV can't start**, the TV's Android System WebView is missing, disabled or
 failed to start. Update *Android System WebView* or *Chrome* from the Play Store
 (on some 2026 TV firmware, uninstalling the latest WebView update also fixes a
