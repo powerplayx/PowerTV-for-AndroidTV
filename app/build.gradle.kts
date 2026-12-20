@@ -10,8 +10,8 @@ android {
         applicationId = "com.powerplayx.powertv"
         minSdk = 23
         targetSdk = 35
-        versionCode = 16
-        versionName = "2.0.16"
+        versionCode = 17
+        versionName = "2.0.17"
     }
 
     compileOptions {
